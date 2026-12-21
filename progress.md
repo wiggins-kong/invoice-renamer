@@ -1,6 +1,10 @@
 # 进度日志
 
-## 📌 当前快照（新会话 / 拷机续做从这里开始）
+## 当前快照
+
+主程序已迁移至 `Desktop/`（WinUI 3），C# 业务逻辑在 `Core/`，回归入口在 `tests/Program.cs`。当前版本 v4.0.0（WinUI 3 桌面迁移 + 方向 B「左控制 · 右预览」新界面）。开发和发布命令见 [README](README.md)。下文保留旧版历史，旧命令和路径已失效。
+
+## 旧版快照（已归档）
 
 - **最新版本**：v3.1.6（启动提速：移除自带 16MB MsyhSb 字体，改用系统微软雅黑）
 - **最近 commit**：`v3.1.6：启动提速（移除 16MB 自带字体，用系统微软雅黑）`
@@ -24,6 +28,27 @@
   - 打包版冒烟用 `exe --smoke`（含 extraResources 测试发票）
   - **毛玻璃背板注意**：真实 app 的磨砂由系统 Mica 提供，渲染层只做环境色渐变打底（勿加全屏 blur 层遮挡 Mica）；离屏截图（verify-layout 的 capturePage）不渲染 backdrop-filter，看效果要用可见窗口
 - 全部历史按会话记录见下方各「会话」段
+
+---
+
+## 会话：2026-12-13（WinUI 3 重设计落地：方向 B「左控制 · 右预览」）
+
+### 阶段 27（用户选定方向 B；`Desktop/` 从「单列 + 卡片」改成两栏；自动化契约全过）
+- **状态：** complete
+- 结果：`Desktop/MainWindow.xaml(.cs)` 重写为左栏（识别模式分段、命名模板 Expander、三个小计、
+  设置 / 撤销 / 全部重命名）+ 1px 中缝 + 右栏（状态行 + 进度条 + 汇总 + 「原文件名 → 新文件名」对照表）；
+  表头与行共用列定义，新文件名按片段着色（`FlowPanel` 整项换行、公司名不拆），点一下变可编辑 `TextBox`
+- 新增 `Desktop/FlowPanel.cs`（原生 `Panel` 子类，替代会按首项统一格子的 `ItemsWrapGrid`）；
+  `Dialogs.cs` 只把 `EditClick` 换成 `EditRow(Entry)`，设置弹窗的校验逻辑一字未改
+- 契约取舍：表头「新文件名（不含 .pdf）」标 `AccessibilityView="Raw"`，让 UIA 只找到那个 `TextBox`
+  （否则 `desktop-smoke.ps1` 会先拿到表头 `TextBlock`）；片段显示时 `TextBox` 用 `Opacity=0`
+  而不是改 `Foreground`（`TextBox` 模板的 VisualState 会覆盖 Foreground），`IsOffscreen` 仍是 False
+- 响应式断点：逻辑宽 ≥900 左栏 300、≥760 左栏 280、更窄 224 且侧栏 96、页脚上下排；高 <580 自动折叠模板（沿用）
+- 验证：`dotnet run --project tests -c Release` 全过；`dotnet publish` 后
+  `tests/obj/desktop-smoke.ps1`、`tests/obj/visual.ps1` 全过（含拖放、820 折叠后重命名/撤销）；
+  应用截图见 `design-demos/dir-b/app-shots/`，打磨记录见 `design-demos/dir-b/port-polish-log.md`
+- 注意：本机系统缩放 125%，脚本里的 1120×820 是物理像素 = 896 逻辑像素；与原型 1:1 对照要用
+  1400×1025 物理。656 逻辑宽下新文件名会到 4 行，820 逻辑宽下与原型一致是 3 行
 
 ---
 

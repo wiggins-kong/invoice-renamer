@@ -1,6 +1,6 @@
 """生成合成测试发票 fixtures（假数据，替换原真实发票）。
 
-设计目标：让 electron/tests/test_extractor.js 用假数据跑通解析路径，覆盖三种版式：
+设计目标：让 tests/Program.cs 用假数据跑通解析路径，覆盖三种版式：
   1. 双栏（增值税专用发票）：购买方左栏、销售方右栏，含双方税号
   2. 单栏（电子专用发票）：只有销售方
   3. 水印（防复制，每字符重复 3 遍）
@@ -15,7 +15,7 @@ from reportlab.pdfgen import canvas
 
 pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
 
-FIXTURES = Path(__file__).resolve().parent.parent / "electron" / "tests" / "fixtures"
+FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
 SELLER = "广州云帆贸易有限公司"
 SELLER_TAX = "91440100MA5FAKE001"

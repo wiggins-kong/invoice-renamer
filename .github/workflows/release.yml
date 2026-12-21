@@ -1,4 +1,4 @@
-name: Release portable exe
+name: Release WinUI desktop
 
 on:
   push:
@@ -15,25 +15,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: electron/package-lock.json
+          dotnet-version: '10.0.x'
 
-      - name: Install dependencies
-        working-directory: electron
-        run: npm ci
+      - name: Run offline regression suite
+        run: dotnet run --project tests -c Release
 
-      - name: Build portable exe
-        working-directory: electron
-        run: npm run dist
+      - name: Publish self-contained x64 folder
+        run: dotnet publish Desktop -c Release -o artifacts/win-x64
+
+      - name: Package portable folder
+        shell: pwsh
+        run: |
+          foreach ($asset in 'InvoiceRenamer.exe', 'InvoiceRenamer.pri', 'MainWindow.xbf', 'App.xbf', 'Assets/icon.ico') {
+            if (!(Test-Path "artifacts/win-x64/$asset")) { throw "Missing $asset" }
+          }
+          if (Get-ChildItem artifacts/win-x64 -Recurse -Filter '*WebView2*') { throw 'Unexpected WebView2 asset' }
+          Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/InvoiceRenamer-win-x64.zip
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: electron/dist/*.exe
+          files: artifacts/InvoiceRenamer-win-x64.zip
+          fail_on_unmatched_files: true
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

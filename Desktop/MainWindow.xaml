@@ -1,0 +1,262 @@
+<Window x:Class="InvoiceRenamer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:InvoiceRenamer" Title="发票识别重命名">
+    <ContentControl x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                    AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
+        <Grid x:Name="Shell">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="RailColumn" Width="300"/>
+                <ColumnDefinition Width="1"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 左栏：全部控制项 -->
+            <Grid x:Name="Rail" Grid.Column="0" Padding="14,10,12,10" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="8">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="识别模式" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <Border Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="4" Padding="2" AutomationProperties.Name="识别模式">
+                                <Grid ColumnSpacing="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleButton x:Name="Mode0" Content="混合补全" Tag="0" Click="ModeClick" FontSize="12" Height="28" MinHeight="28" MinWidth="0" Padding="2,0"
+                                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                    <ToggleButton x:Name="Mode1" Grid.Column="1" Content="仅本地正则" Tag="1" Click="ModeClick" FontSize="12" Height="28" MinHeight="28" MinWidth="0" Padding="2,0"
+                                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                    <ToggleButton x:Name="Mode2" Grid.Column="2" Content="LLM" Tag="2" Click="ModeClick" FontSize="12" Height="28" MinHeight="28" MinWidth="0" Padding="2,0"
+                                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <Expander x:Name="Builder" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="True"
+                                  Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="0">
+                            <Expander.Resources>
+                                <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent"/>
+                                <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent"/>
+                            </Expander.Resources>
+                            <Expander.Header>
+                                <TextBlock Text="命名模板" FontWeight="SemiBold"/>
+                            </Expander.Header>
+                            <StackPanel Spacing="3">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="Fields" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="字段"/>
+                                    <Button Grid.Column="1" Content="添加字段" Click="AddField"/>
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="Sep" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="分隔符" IsEditable="True" SelectedIndex="0">
+                                        <x:String>_</x:String><x:String>-</x:String><x:String>+</x:String><x:String>空格</x:String>
+                                    </ComboBox>
+                                    <Button Grid.Column="1" Content="添加分隔符" Click="AddSeparator"/>
+                                </Grid>
+                                <ComboBox x:Name="Presets" MinWidth="0" HorizontalAlignment="Stretch" PlaceholderText="应用预设…" AutomationProperties.Name="预设" SelectionChanged="PresetChanged"/>
+                                <ListView x:Name="Parts" CanReorderItems="True" CanDragItems="True" AllowDrop="True" DragItemsCompleted="Reordered"
+                                          MaxHeight="196" SelectionMode="Single" AutomationProperties.Name="模板顺序">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="MinHeight" Value="26"/>
+                                            <Setter Property="MinWidth" Value="0"/>
+                                            <Setter Property="Padding" Value="8,0"/>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE784;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                                <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Button Content="上移" Click="MovePart" Tag="-1" HorizontalAlignment="Stretch" Padding="2,0"/>
+                                    <Button Grid.Column="1" Content="下移" Click="MovePart" Tag="1" HorizontalAlignment="Stretch" Padding="2,0"/>
+                                    <Button Grid.Column="2" Content="移除" Click="MovePart" Tag="0" HorizontalAlignment="Stretch" Padding="2,0"/>
+                                </Grid>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="预览" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    <TextBlock x:Name="Preview" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 三个小计 -->
+                <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Padding="0,6,0,0">
+                    <Grid RowSpacing="0">
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Total1Label" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock x:Name="Total1Value" Grid.Column="1" FontFamily="Consolas" FontSize="14" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="Total1Count" Grid.Column="2" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnSpacing="6">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Total2Label" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock x:Name="Total2Value" Grid.Column="1" FontFamily="Consolas" FontSize="14" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="Total2Count" Grid.Column="2" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </Grid>
+                        <Grid Grid.Row="2" ColumnSpacing="6">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Total3Label" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock x:Name="Total3Value" Grid.Column="1" FontFamily="Consolas" FontSize="14" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="Total3Count" Grid.Column="2" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- 底部主操作 -->
+                <Grid x:Name="Footer" Grid.Row="2" ColumnSpacing="6" RowSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition x:Name="FooterSecond"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition x:Name="FooterRow2" Height="0"/></Grid.RowDefinitions>
+                    <Button x:Name="SettingsButton" Click="OpenSettings" AutomationProperties.Name="设置" ToolTipService.ToolTip="设置" Width="32" Height="32" Padding="0" VerticalAlignment="Top">
+                        <FontIcon Glyph="&#xE713;" FontSize="16"/>
+                    </Button>
+                    <Button x:Name="Undo" Grid.Column="1" Content="撤销上次重命名" Click="UndoClick" HorizontalAlignment="Stretch" MinHeight="32" Padding="2,0"/>
+                    <Button x:Name="Rename" Grid.Column="2" Content="全部重命名" Click="RenameClick" Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Stretch" MinHeight="32" Padding="2,0"/>
+                </Grid>
+            </Grid>
+
+            <Border Grid.Column="1" Background="{ThemeResource CardStrokeColorDefaultBrush}"/>
+
+            <!-- 右栏：状态 + 原名 → 新名 预览表 -->
+            <Grid x:Name="Pane" Grid.Column="2" Padding="16,10,16,12" RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <ProgressBar x:Name="Bar" Height="3" Visibility="Collapsed"/>
+                <Grid Grid.Row="1" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"
+                               ToolTipService.ToolTip="{Binding Text, ElementName=Status}"/>
+                    <Button Grid.Column="1" Content="选择文件夹…" Click="FolderClick"/>
+                    <Button Grid.Column="2" Content="选择文件…" Click="FileClick"/>
+                </Grid>
+                <Grid Grid.Row="2" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Summary" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Text, ElementName=Summary}"/>
+                    <Button Grid.Column="1" Content="清空列表" Click="ClearClick" FontSize="12" Padding="8,2" MinHeight="28"/>
+                </Grid>
+
+                <Grid Grid.Row="3" RowSpacing="0">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+                    <Grid x:Name="Head" ColumnSpacing="12" Padding="0,2,0,6" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.9*"/><ColumnDefinition Width="1.4*"/><ColumnDefinition x:Name="HeadSide" Width="150"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="原文件名" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
+                        <TextBlock Grid.Column="1" Text="新文件名（不含 .pdf）" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
+
+                    <ListView x:Name="Results" Grid.Row="1" SelectionMode="None" Padding="0" AutomationProperties.Name="发票识别结果">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="MinHeight" Value="0"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:Entry">
+                                <Grid ColumnSpacing="12" Padding="0,8" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="0.9*"/><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="{x:Bind Side}"/>
+                                    </Grid.ColumnDefinitions>
+                                    <!-- 原文件名 -->
+                                    <StackPanel Spacing="2" VerticalAlignment="Top">
+                                        <TextBlock Text="{x:Bind FileName}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   ToolTipService.ToolTip="{x:Bind Source}"/>
+                                        <TextBlock Text="{x:Bind Details}" FontSize="12" TextWrapping="WrapWholeWords" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    </StackPanel>
+
+                                    <!-- 新文件名：片段着色层压在可编辑 TextBox 上，编辑时让位 -->
+                                    <Grid Grid.Column="1" VerticalAlignment="Top" DataContextChanged="NameCellChanged">
+                                        <TextBox Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="新文件名（不含 .pdf）"
+                                                 TextWrapping="Wrap" Padding="3,1" Margin="-4,-2,0,0" MinHeight="0"
+                                                 BorderThickness="1" BorderBrush="Transparent" Background="Transparent"
+                                                 GotFocus="NameGotFocus" LostFocus="NameLostFocus"/>
+                                        <ItemsControl ItemsSource="{x:Bind Pieces}" IsHitTestVisible="False" Margin="0,2,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><local:FlowPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="local:Piece">
+                                                    <Border Background="{x:Bind Tint}" CornerRadius="2">
+                                                        <TextBlock Text="{x:Bind Text}" TextWrapping="NoWrap"/>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Grid>
+
+                                    <!-- 状态 + 金额 + 菜单 -->
+                                    <Grid Grid.Column="2" ColumnSpacing="4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="2">
+                                            <Grid ColumnSpacing="4">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="12" Foreground="{x:Bind StatusBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                                <TextBlock Grid.Column="1" Text="{x:Bind Message}" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            </Grid>
+                                            <TextBlock Text="{x:Bind Amount}" FontFamily="Consolas" FontSize="14"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Click="MoreClick" AutomationProperties.Name="更多操作" ToolTipService.ToolTip="更多操作"
+                                                Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0" VerticalAlignment="Top">
+                                            <FontIcon Glyph="&#xE712;" FontSize="14"/>
+                                        </Button>
+                                    </Grid>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <Grid x:Name="Empty" Grid.Row="1" Padding="24">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="380">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE896;" FontSize="18"/>
+                                <TextBlock Text="拖入 PDF 或文件夹" FontSize="16" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <Button Content="选择文件夹…" Click="FolderClick"/>
+                                <Button Content="选择文件…" Click="FileClick"/>
+                            </StackPanel>
+                            <TextBlock Text="添加发票后，可在这里核对字段和编辑新文件名" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- 拖入时整窗遮罩 -->
+            <Grid x:Name="DropVeil" Grid.ColumnSpan="3" Visibility="Collapsed" IsHitTestVisible="False">
+                <Grid.Background><SolidColorBrush Color="#59000000"/></Grid.Background>
+                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="16,22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Glyph="&#xE896;" FontSize="16"/>
+                        <TextBlock Text="拖入 PDF 或文件夹" FontSize="16" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </ContentControl>
+</Window>

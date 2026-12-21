@@ -3,14 +3,12 @@ venv/
 __pycache__/
 *.pyc
 
-# Electron 打包产物与依赖
-electron/node_modules/
-electron/dist/
-
-# 开发临时脚本
-electron/verify-*.js
-electron/extractor.js
-electron/main2.js
+# .NET
+bin/
+obj/
+.vs/
+*.user
+artifacts/
 
 # 系统文件
 Thumbs.db
